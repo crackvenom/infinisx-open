@@ -1,28 +1,37 @@
 # Render-engine corresponding source
 
-InfinisX installs the render engine on first start (`build-engine.mjs`) and
-runs it as a separate program on the user's PC (local web API on
-127.0.0.1). Below is the exact source of every free-software part of that
-engine, for each InfinisX release. Copies of the upstream archives are
-attached to each [release](https://github.com/crackvenom/infinisx-open/releases),
-so the source stays available even if an upstream repository changes.
+InfinisX installs the render engine on first start
+(`scripts/build-engine.mjs`) and runs it as a separate program on the user's
+PC (local web API on 127.0.0.1; the whole interface is described in
+[INTERFACE.md](INTERFACE.md)). This folder and the
+[releases](https://github.com/crackvenom/infinisx-open/releases) hold the
+complete source of every free-software part of that engine, for each
+InfinisX release, including the changes InfinisX makes.
 
-## InfinisX 1.1.0-beta.47 and later (2026-11-28)
+## InfinisX 1.1.0-beta.48 / 1.2.0-alt.15 and later (2026-11-29)
 
 | Component | Exact version | Licence | Changed by InfinisX? | Source |
 | :--- | :--- | :--- | :--- | :--- |
-| Forge Neo (Haoming02/sd-webui-forge-classic) | commit `c21fa928cc08f2662fbcaedf3389858e7cf4a16f` | GNU AGPL-3.0 | **Yes, at install** (see below) | release asset `forge-neo-c21fa92.zip` (unchanged upstream archive) + `build-engine.mjs`, which makes the changes; upstream: https://github.com/Haoming02/sd-webui-forge-classic/tree/c21fa928cc08f2662fbcaedf3389858e7cf4a16f |
-| Forge Couple (Haoming02) | commit `c7884e81623d7fcbf4c92e3aea14ced8b5b6aa74` | GNU GPL-3.0 | No | release asset `sd-forge-couple-c7884e8.zip` |
-| InfinisX Flux ControlNet | `infinisx-flux-controlnet/` (see its VERSION file) | GNU AGPL-3.0 | InfinisX's own | this folder |
-| InfinisX Video | `infinisx-video/` (see its VERSION file) | GNU AGPL-3.0 | InfinisX's own | this folder |
-| Install script | `build-engine.mjs` | GNU AGPL-3.0 | InfinisX's own | this folder |
+| Forge Neo (Haoming02/sd-webui-forge-classic) | commit `c21fa928cc08f2662fbcaedf3389858e7cf4a16f` | GNU AGPL-3.0 | **Yes, at install** (see below) | release asset `forge-neo-c21fa92-infinisx.zip`: the engine exactly as InfinisX installs it, changes made. Unchanged upstream: https://github.com/Haoming02/sd-webui-forge-classic/tree/c21fa928cc08f2662fbcaedf3389858e7cf4a16f |
+| Forge Couple (Haoming02) | commit `c7884e81623d7fcbf4c92e3aea14ced8b5b6aa74` | GNU GPL-3.0 | No | release asset `sd-forge-couple-c7884e8.zip`; also inside the Forge Neo asset at `extensions/sd-forge-couple` |
+| InfinisX Flux ControlNet | `engine-ext/infinisx-flux-controlnet/` (see its VERSION file) | GNU AGPL-3.0 | InfinisX's own | this folder; also inside the Forge Neo asset |
+| InfinisX Video | `engine-ext/infinisx-video/` (see its VERSION file) | GNU AGPL-3.0 | InfinisX's own | this folder; also inside the Forge Neo asset |
+| Install script | `scripts/build-engine.mjs` | GNU AGPL-3.0 | InfinisX's own | this folder |
+
+SHA-256 of the release assets: [SHA256SUMS.txt](SHA256SUMS.txt).
 
 ADetailer is no longer installed (since 2026-10-29); an update removes it.
+`scripts/adetailer-v26.2.0-infinisx.files.json` is the list of files the
+install script uses to recognise the copy InfinisX itself once installed,
+so that it never removes a user's own ADetailer.
 
-What `build-engine.mjs` changes in Forge Neo when it installs it (function
-`removeRestrictedCode`; the same list is written to
-`extensions-builtin/forge_legacy_preprocessors/INFINISX_REMOVED.txt` in the
-installed engine):
+### What InfinisX changes in Forge Neo
+
+`scripts/build-engine.mjs` makes these changes when it installs the engine
+(function `removeRestrictedCode`). The installed engine says so itself: the
+same list, with the date of the change, is in `INFINISX_CHANGES.txt` at the
+top of the engine and in
+`extensions-builtin/forge_legacy_preprocessors/INFINISX_REMOVED.txt`.
 
 - Removes, from `extensions-builtin/forge_legacy_preprocessors/annotator/`,
   the folders `openpose`, `pidinet`, `leres`, `mmpkg`, `uniformer` and the
@@ -33,25 +42,35 @@ installed engine):
   so the engine starts without the removed `openpose` folder, and
   `extensions-builtin/forge_legacy_preprocessors/legacy_preprocessors/preprocessor.py`
   so the InsightFace `antelopev2` models (non-commercial) are not
-  downloaded. Each changed line carries a comment starting `# InfinisX:`.
+  downloaded. Each changed line carries a comment starting `# InfinisX`.
+- Adds Forge Couple and InfinisX's two extensions under `extensions/`.
 
-The release assets and their SHA-256 are the same as for 1.1.0-beta.19
-below.
+Nothing else in Forge Neo is changed. The engine then installs its own
+Python packages from PyPI on first start (`requirements.txt` in the
+engine); InfinisX does not host or change those packages, and each carries
+its own licence.
+
+## InfinisX 1.1.0-beta.47 / 1.2.0-alt.14 (2026-11-28)
+
+The same engine as above without the `INFINISX_CHANGES.txt` notice at the
+top of the engine (the list was in `INFINISX_REMOVED.txt` only).
 
 ## InfinisX 1.1.0-beta.19 (2026-10-29)
 
 | Component | Exact version | Licence | Changed by InfinisX? | Source |
 | :--- | :--- | :--- | :--- | :--- |
-| Forge Neo (Haoming02/sd-webui-forge-classic) | commit `c21fa928cc08f2662fbcaedf3389858e7cf4a16f` | GNU AGPL-3.0 | No (launch options and settings only) | release asset `forge-neo-c21fa92.zip`; upstream: https://github.com/Haoming02/sd-webui-forge-classic/tree/c21fa928cc08f2662fbcaedf3389858e7cf4a16f |
+| Forge Neo (Haoming02/sd-webui-forge-classic) | commit `c21fa928cc08f2662fbcaedf3389858e7cf4a16f` | GNU AGPL-3.0 | No (launch options and settings only) | upstream: https://github.com/Haoming02/sd-webui-forge-classic/tree/c21fa928cc08f2662fbcaedf3389858e7cf4a16f |
 | ADetailer (Bing-su) | tag `v26.2.0` | GNU AGPL-3.0 | **Yes**: two one-line compatibility fixes (2026-09-29), `adetailer-infinisx.patch` | release assets `adetailer-v26.2.0.zip` (original) and `adetailer-v26.2.0-infinisx-patched.zip` |
 | Forge Couple (Haoming02) | commit `c7884e81623d7fcbf4c92e3aea14ced8b5b6aa74` | GNU GPL-3.0 | No | release asset `sd-forge-couple-c7884e8.zip` |
 | InfinisX Flux ControlNet | `infinisx-flux-controlnet/` (VERSION 2026-10-29.1) | GNU AGPL-3.0 | InfinisX's own | this folder |
-| Install script | `build-engine.mjs` | — | InfinisX's own | this folder |
+| Install script | `build-engine.mjs` (now `scripts/build-engine.mjs`) | — | InfinisX's own | this folder |
 
-SHA-256 of the release assets:
+The unchanged Forge Neo archive is no longer attached to that release
+(removed 2026-11-29: it holds annotator code licensed for non-commercial
+use only, which InfinisX does not host). Its source is the upstream commit
+linked above. SHA-256 of the release assets:
 
 ```
-a5c0ab6764cc01d4e7f84b8cc5e03ad973b55fa7b8d9e8015f6d408251c210d5  forge-neo-c21fa92.zip
 b24ddf238ea31de24df5d36333cd8b2cd565109e785fe72f6cb7d5c36c3b1c25  adetailer-v26.2.0.zip
 01a805e197aac8d32f19cc7f8ffea0104e5dfbd5d848431b74dae67c35cb5c63  adetailer-v26.2.0-infinisx-patched.zip
 0beaff9d5c86c8bf5d0ea0fd759a0472b9ca65ab9337fc1e1f05effb76fe57f0  sd-forge-couple-c7884e8.zip
@@ -59,14 +78,25 @@ b24ddf238ea31de24df5d36333cd8b2cd565109e785fe72f6cb7d5c36c3b1c25  adetailer-v26.
 
 ## Rebuilding the engine yourself
 
-1. Download python-build-standalone CPython 3.13.15
-   (`20260901`, Windows x86-64 install_only_stripped).
-2. Unpack Forge Neo and Forge Couple as `build-engine.mjs` does: Forge Neo
-   as `renderer/`, the extensions in `renderer/extensions/`, plus
-   `infinisx-flux-controlnet` and `infinisx-video`, and make the changes
-   to Forge Neo listed above. (For 1.1.0-beta.19, also ADetailer, patched.)
-3. Run `python launch.py --api`. Forge installs PyTorch and its Python
-   packages on first start (from `renderer/requirements.txt`; those
-   packages carry their own licences).
+The published sources run as they stand (Windows 10 or later, Node.js 20+):
 
-The engine is fully usable on its own, without InfinisX.
+```
+git clone https://github.com/crackvenom/infinisx-open
+cd infinisx-open/engine-sources
+node scripts/build-engine.mjs
+```
+
+This creates `engine-sources/engine/`: a portable CPython 3.13.15
+(python-build-standalone `20260901`, SHA-256 checked) in `python/`, and in
+`renderer/` Forge Neo at the commit above with the changes listed above,
+Forge Couple and the two extensions from `engine-ext/`. It then lets Forge
+Neo install PyTorch and its Python packages (about 5 GB). Add
+`--no-prepare` to stop before that step; `renderer/` is then the same
+source as the release asset `forge-neo-c21fa92-infinisx.zip`.
+
+To run the engine, in `renderer/`: `..\python\python.exe launch.py --api`.
+The engine is fully usable on its own, without InfinisX, from Forge Neo's
+own browser interface or any other client of its web API.
+
+For 1.1.0-beta.19, also ADetailer `v26.2.0` with `adetailer-infinisx.patch`
+applied, in `renderer/extensions/adetailer`.

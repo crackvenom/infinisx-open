@@ -256,8 +256,9 @@ const RESTRICTED_FILES = ["depth_anything_v2.py"];
  * (src/lib/server/engine.ts maintainBundledEngine reads the same number).
  *   1 — 2026-10-29: the five annotator folders + the pose-editor import patch
  *   2 — 2026-11-02: + annotator/depth_anything_v2.py, InsightFace antelopev2 downloader disabled
+ *   3 — 2026-11-29: + the dated change notice at the top of the engine (INFINISX_CHANGES.txt)
  */
-const CLEAN_VERSION = 2;
+const CLEAN_VERSION = 3;
 const cleanEngine = process.env.INFINISX_KEEP_ANNOTATORS !== "1";
 
 /**
@@ -273,7 +274,7 @@ async function disableInsightFaceDownloader(preprocessorPy) {
   if (text.includes(marker)) return true;
   const from = '    def install_antelopev2(self):\n        """insightface\'s github release on antelopev2 model is down. Downloading\n        from huggingface mirror."""\n';
   if (!text.includes(from)) return false;
-  const to = from + `        raise RuntimeError("InfinisX: InsightFace's antelopev2 face models are licensed for non-commercial research only and are not downloaded.")  ${marker}\n`;
+  const to = from + `        raise RuntimeError("InfinisX: InsightFace's antelopev2 face models are licensed for non-commercial research only and are not downloaded.")  ${marker} (changed by InfinisX, 2026-11-02)\n`;
   await fs.writeFile(preprocessorPy, text.replace(from, to));
   return true;
 }
@@ -298,28 +299,38 @@ async function removeRestrictedCode(manifest) {
   }
   const editor = path.join(FORGE_DIR, "extensions-builtin", "sd_forge_controlnet", "lib_controlnet", "controlnet_ui", "openpose_editor.py");
   const from = "from annotator.openpose import decode_json_as_poses, draw_poses\nfrom annotator.openpose.animalpose import draw_animalposes\n";
-  const to = "try:  # InfinisX: annotator/openpose removed (CMU non-commercial licence)\n    from annotator.openpose import decode_json_as_poses, draw_poses\n    from annotator.openpose.animalpose import draw_animalposes\nexcept ImportError:  # InfinisX\n    decode_json_as_poses = draw_poses = draw_animalposes = None  # InfinisX\n";
+  const to = "try:  # InfinisX: annotator/openpose removed (CMU non-commercial licence); changed by InfinisX, 2026-10-29\n    from annotator.openpose import decode_json_as_poses, draw_poses\n    from annotator.openpose.animalpose import draw_animalposes\nexcept ImportError:  # InfinisX\n    decode_json_as_poses = draw_poses = draw_animalposes = None  # InfinisX\n";
   const text = await fs.readFile(editor, "utf8").catch(() => null);
   if (text && text.includes(from)) await fs.writeFile(editor, text.replace(from, to));
   const preprocessorPy = path.join(pre, "legacy_preprocessors", "preprocessor.py");
   const insightDisabled = await disableInsightFaceDownloader(preprocessorPy);
   if (!insightDisabled) log("warning: InsightFace antelopev2 downloader not found in", preprocessorPy);
   const patched = ["sd_forge_controlnet/lib_controlnet/controlnet_ui/openpose_editor.py", ...(insightDisabled ? ["forge_legacy_preprocessors/legacy_preprocessors/preprocessor.py"] : [])];
+  // The day this copy was first changed (AGPL-3.0 section 5(a): a changed copy
+  // says that it was changed, and when). Kept across later clean-up runs.
+  const changedOn = manifest.cleaned?.changedOn ?? manifest.cleaned?.at?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
   if (removed.length || insightDisabled) {
-    await fs.writeFile(
-      path.join(pre, "INFINISX_REMOVED.txt"),
-      [
-        "Removed by InfinisX on install (licence audits 2026-10-29, 2026-11-02): code whose licence does not allow commercial use, or that downloads such weights.",
-        ...[...RESTRICTED_ANNOTATORS.map((n) => `annotator/${n}`), ...RESTRICTED_FILES.map((n) => `annotator/${n}`)].map((r) => "  " + r),
-        "Patched (marked InfinisX): sd_forge_controlnet/lib_controlnet/controlnet_ui/openpose_editor.py — the openpose import is optional.",
-        "Patched (marked InfinisX): legacy_preprocessors/preprocessor.py — InsightFaceModel.install_antelopev2 refuses instead of downloading (antelopev2 is non-commercial).",
+    const notice = [
+        `This copy of Forge Neo was changed by InfinisX (Hawktagon LLC) on ${changedOn}, when InfinisX installed it.`,
+        `Forge Neo is licensed under the GNU AGPL-3.0, and this changed copy stays under that licence. Unchanged source: https://github.com/Haoming02/sd-webui-forge-classic (commit ${FORGE_SHA}).`,
+        "Source of this changed copy, and of the script that makes the changes: https://github.com/crackvenom/infinisx-open (engine-sources).",
         "",
-      ].join("\n")
-    );
+        "Removed (licence audits 2026-10-29, 2026-11-02): code whose licence does not allow commercial use, or that downloads such weights.",
+        ...[...RESTRICTED_ANNOTATORS.map((n) => `annotator/${n}`), ...RESTRICTED_FILES.map((n) => `annotator/${n}`)].map((r) => "  " + r),
+        "Removed paths are under extensions-builtin/forge_legacy_preprocessors/.",
+        "Changed 2026-10-29 (marked InfinisX): extensions-builtin/sd_forge_controlnet/lib_controlnet/controlnet_ui/openpose_editor.py — the openpose import is optional.",
+        "Changed 2026-11-02 (marked InfinisX): extensions-builtin/forge_legacy_preprocessors/legacy_preprocessors/preprocessor.py — InsightFaceModel.install_antelopev2 refuses instead of downloading (antelopev2 is non-commercial).",
+        "Added, each under its own licence: extensions/sd-forge-couple (Forge Couple, GPL-3.0, unchanged), extensions/infinisx-flux-controlnet and extensions/infinisx-video (by InfinisX, AGPL-3.0).",
+        "",
+      ].join("\n");
+    await fs.writeFile(path.join(pre, "INFINISX_REMOVED.txt"), notice);
+    // The same notice at the top of the engine, where it is seen first.
+    await fs.writeFile(path.join(FORGE_DIR, "INFINISX_CHANGES.txt"), notice);
     if (removed.length) log("removed restricted annotator code:", removed.join(", "));
   }
   manifest.cleaned = {
     version: CLEAN_VERSION,
+    changedOn,
     removed: [...RESTRICTED_ANNOTATORS.map((n) => `annotator/${n}`), ...RESTRICTED_FILES.map((n) => `annotator/${n}`)],
     patched,
     at: new Date().toISOString(),

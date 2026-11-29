@@ -23,18 +23,27 @@ that are open source:
 
 The InfinisX application itself (its interface) is separate, proprietary
 software. It talks to the engine only through the engine's local web API.
+The whole interface is described in
+[engine-sources/INTERFACE.md](engine-sources/INTERFACE.md). The engine
+works without InfinisX, and InfinisX also works with an unchanged Forge Neo
+that the user installed themselves. InfinisX is independent of the Forge
+Neo project and is not endorsed by it.
 
 ## Licences
 
-- `engine-sources/infinisx-flux-controlnet/` and
-  `engine-sources/infinisx-video/`: GNU AGPL-3.0 (LICENSE in each folder).
+- `engine-sources/engine-ext/infinisx-flux-controlnet/` and
+  `engine-sources/engine-ext/infinisx-video/`: GNU AGPL-3.0 (LICENSE in each folder).
 - `engine-sources/adetailer-infinisx.patch`: changes to ADetailer, GNU AGPL-3.0.
-- `engine-sources/build-engine.mjs`: the script InfinisX uses to install
-  the engine, GNU AGPL-3.0. Published so the engine can be rebuilt exactly;
-  it also makes InfinisX's changes to Forge Neo (listed in
+- `engine-sources/scripts/build-engine.mjs`: the script InfinisX uses to
+  install the engine, GNU AGPL-3.0. It runs as published and rebuilds the
+  engine exactly; it also makes InfinisX's changes to Forge Neo (listed in
   `engine-sources/README.md`).
+- Forge Neo as InfinisX installs it (GNU AGPL-3.0, with GPL-3.0 parts) is
+  attached to each release, changes made.
+- `engine-sources/examples/`: a sample client for the engine's web API,
+  public domain (CC0 1.0).
 - `checker/index.html`, `checker/checker.js`, `api/`: MIT (Hawktagon LLC). `checker/vendor/*`: each
   library's own licence (MIT / ISC), in its folder.
-- The upstream archives in each release keep their own licences.
+- The archives in each release keep their own licences.
 
 No warranty. See each licence.

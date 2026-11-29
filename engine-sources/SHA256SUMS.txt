@@ -1,0 +1,2 @@
+fd1ea319c06987b9752262212ee341396d8b01fd622e7b0317c01d4dca1df261 *forge-neo-c21fa92-infinisx.zip
+0beaff9d5c86c8bf5d0ea0fd759a0472b9ca65ab9337fc1e1f05effb76fe57f0 *sd-forge-couple-c7884e8.zip
