@@ -1,0 +1,26 @@
+InfinisX Video — an extension for the Forge Neo render engine.
+Copyright (C) 2026 Hawktagon LLC.
+
+This extension is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License as published by the
+Free Software Foundation, version 3 (see LICENSE in this folder). It is
+distributed WITHOUT ANY WARRANTY.
+
+It runs inside Forge Neo (AGPL-3.0, https://github.com/Haoming02/sd-webui-forge-classic).
+This folder is its complete source.
+
+What it does: a video render that comes through the engine's API with
+"save_images" off (every render InfinisX asks for) returns its frames as
+pictures and no longer also writes the engine's own MP4 copy with FFmpeg.
+InfinisX makes the MP4 from those frames, adds its AI marks and saves it in
+the artist's Result folder. Renders from Forge's own web UI are unchanged.
+
+It also lets the first of Wan 2.2's two models go before the second is loaded
+(the engine's Refiner switch): the sampler that is still running kept the
+first one in memory, which doubled the memory a clip needs.
+
+And while a video model is loaded it keeps part of the graphics card free (a
+fifth for a clip with one pass a step, two fifths for a clip with two passes
+a step, CFG above 1; in memory only, the engine's saved settings are not
+changed), so the frames' working memory does not spill when other programs
+use the card.
