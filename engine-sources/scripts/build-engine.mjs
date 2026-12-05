@@ -18,7 +18,7 @@
  * Windows only for now (the installer target). Needs `tar` (ships with
  * Windows 10+) to unpack the downloads.
  *
- * Copyright (C) 2026 Hawktagon LLC. This script is free software: you can
+ * Copyright (C) 2026 InfinisX LLC. This script is free software: you can
  * redistribute it and/or modify it under the terms of the GNU Affero General
  * Public License, version 3, as published by the Free Software Foundation
  * (the engine's own licence; the text is engine-ext/infinisx-video/LICENSE).
@@ -311,7 +311,7 @@ async function removeRestrictedCode(manifest) {
   const changedOn = manifest.cleaned?.changedOn ?? manifest.cleaned?.at?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
   if (removed.length || insightDisabled) {
     const notice = [
-        `This copy of Forge Neo was changed by InfinisX (Hawktagon LLC) on ${changedOn}, when InfinisX installed it.`,
+        `This copy of Forge Neo was changed by InfinisX LLC on ${changedOn}, when InfinisX installed it.`,
         `Forge Neo is licensed under the GNU AGPL-3.0, and this changed copy stays under that licence. Unchanged source: https://github.com/Haoming02/sd-webui-forge-classic (commit ${FORGE_SHA}).`,
         "Source of this changed copy, and of the script that makes the changes: https://github.com/crackvenom/infinisx-open (engine-sources).",
         "",

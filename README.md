@@ -1,6 +1,6 @@
 # InfinisX — open source
 
-InfinisX (by Hawktagon LLC) is a Windows app that turns an artist's drawing
+InfinisX (by InfinisX LLC) is a Windows app that turns an artist's drawing
 into a finished render on their own graphics card. This repository holds the parts of it
 that are open source:
 
@@ -42,7 +42,7 @@ Neo project and is not endorsed by it.
   attached to each release, changes made.
 - `engine-sources/examples/`: a sample client for the engine's web API,
   public domain (CC0 1.0).
-- `checker/index.html`, `checker/checker.js`, `api/`: MIT (Hawktagon LLC). `checker/vendor/*`: each
+- `checker/index.html`, `checker/checker.js`, `api/`: MIT (InfinisX LLC). `checker/vendor/*`: each
   library's own licence (MIT / ISC), in its folder.
 - The archives in each release keep their own licences.
 
