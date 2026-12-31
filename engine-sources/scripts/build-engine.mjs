@@ -84,6 +84,26 @@ async function exists(p) {
   }
 }
 
+/** The engine's record of what is installed, written whole or not at all (review L4): a temp file, then a rename. */
+async function writeManifest(manifest) {
+  const tmp = `${MANIFEST}.${process.pid}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(manifest, null, 2));
+  await fs.rename(tmp, MANIFEST);
+}
+
+/** The record, or a fresh one when it can't be read; a damaged copy is kept beside it (engine.json.broken) for a look. */
+async function readManifest() {
+  if (!(await exists(MANIFEST))) return {};
+  const text = await fs.readFile(MANIFEST, "utf8");
+  try {
+    return JSON.parse(text);
+  } catch {
+    await fs.writeFile(`${MANIFEST}.broken`, text).catch(() => undefined);
+    log("engine.json was damaged (kept as engine.json.broken); checking every step again");
+    return {};
+  }
+}
+
 async function download(url, dest) {
   if (await exists(dest)) {
     log("already downloaded", path.basename(dest));
@@ -140,17 +160,48 @@ async function zipCommit(file) {
   }
 }
 
+/** Written into the Python folder once it is completely in place. */
+const PY_COMPLETE = ".infinisx-complete";
+
+/**
+ * Is the engine's Python completely in place? python.exe alone wasn't proof (review H6): it can be among the first
+ * files out of the tarball, so a power cut or an antivirus pause mid-extract left a Python that every later run
+ * skipped. Proof now is the marker written after a complete extract — or, for engines installed before the marker,
+ * the manifest's record of the step, or the PyTorch the engine's first start installs into it.
+ */
+async function pythonComplete(manifest) {
+  if (await exists(path.join(PY_DIR, PY_COMPLETE))) return true;
+  if (!(await exists(path.join(PY_DIR, "python.exe")))) return false;
+  if (manifest.python || (await exists(path.join(PY_DIR, "Lib", "site-packages", "torch")))) {
+    await fs.writeFile(path.join(PY_DIR, PY_COMPLETE), `${PY_SHA256}\n`).catch(() => undefined);
+    return true;
+  }
+  return false;
+}
+
 async function installPython(manifest) {
-  if (await exists(path.join(PY_DIR, "python.exe"))) {
+  if (await pythonComplete(manifest)) {
     log("python already in place");
     return;
   }
   const tgz = path.join(DL, PY_NAME);
   await download(PY_URL, tgz);
   await verifySha256(tgz, PY_SHA256);
-  // The tarball has a single top-level `python/` folder.
-  await run(TAR, ["-xzf", tgz, "-C", ENGINE]);
-  if (!(await exists(path.join(PY_DIR, "python.exe")))) throw new Error("python.exe missing after extract");
+  // Extracted beside the engine first, checked, then moved into place in one step: an interrupted extract never
+  // looks like a Python. The tarball has a single top-level `python/` folder.
+  const stage = path.join(ENGINE, `.python-staging-${process.pid}`);
+  await fs.rm(stage, { recursive: true, force: true });
+  await fs.mkdir(stage, { recursive: true });
+  await run(TAR, ["-xzf", tgz, "-C", stage]);
+  const staged = path.join(stage, "python");
+  for (const part of ["python.exe", path.join("Lib", "os.py"), path.join("Lib", "encodings", "__init__.py")]) {
+    if (!(await exists(path.join(staged, part)))) throw new Error(`${part} missing after extract — run again`);
+  }
+  await fs.writeFile(path.join(staged, PY_COMPLETE), `${PY_SHA256}\n`);
+  // What is there now is a cut-off earlier extract (pythonComplete said so: no record, no PyTorch in it).
+  await fs.rm(PY_DIR, { recursive: true, force: true });
+  await fs.rename(staged, PY_DIR);
+  await fs.rm(stage, { recursive: true, force: true });
   manifest.python = { release: PY_RELEASE, asset: PY_NAME, sha256: PY_SHA256 };
 }
 
@@ -166,7 +217,9 @@ async function installForge(manifest) {
     await fs.rm(zip, { force: true });
     throw new Error(`Forge download is commit "${commit}", expected ${FORGE_SHA} — removed; run again`);
   }
-  // Extracts to sd-webui-forge-classic-<sha>/; rename to renderer/.
+  // Extracts to sd-webui-forge-classic-<sha>/; rename to renderer/ once complete, so renderer/ (what the app looks
+  // for) only ever holds a whole Forge. A cut-off earlier extract is cleared first (review H6).
+  await fs.rm(path.join(ENGINE, `sd-webui-forge-classic-${FORGE_SHA}`), { recursive: true, force: true });
   await run(TAR, ["-xf", zip, "-C", ENGINE]);
   await fs.rename(path.join(ENGINE, `sd-webui-forge-classic-${FORGE_SHA}`), FORGE_DIR);
   manifest.forge = { commit: FORGE_SHA, source: FORGE_ZIP, fetched: new Date().toISOString() };
@@ -227,7 +280,9 @@ async function removeOwnADetailer(manifest) {
   };
   await scan(extDir);
   if (stillNeeded) log("kept Ultralytics: an extension in the engine still uses it");
-  else if (await exists(python)) await run(python, ["-m", "pip", "uninstall", "-y", "ultralytics", "ultralytics-thop", "ultralytics-platform"]).catch(() => undefined);
+  // A pip that cannot run stops the build (2026-12-17: Windows blocked the engine Python's _socket.pyd, the
+  // uninstall died, and the build went on and recorded it as done). pip exits 0 when there is nothing to remove.
+  else if (await exists(python)) await run(python, ["-m", "pip", "uninstall", "-y", "ultralytics", "ultralytics-thop", "ultralytics-platform"]);
   manifest.adetailer = { removed: new Date().toISOString(), why: "Fix-ups use InfinisX's own pose reader; Ultralytics (AGPL, commercial-licence claim) no longer installed" };
 }
 
@@ -384,39 +439,61 @@ async function prepare(manifest) {
   await run(
     python,
     ["launch.py", "--skip-python-version-check", "--skip-torch-cuda-test", "--exit"],
-    { cwd: FORGE_DIR, env: { ...process.env, PYTHONUNBUFFERED: "1", PIP_DISABLE_PIP_VERSION_CHECK: "1" } },
+    // GIT_PYTHON_REFRESH: a PC without Git (src/lib/server/engine.ts engineEnv).
+    { cwd: FORGE_DIR, env: { ...process.env, PYTHONUNBUFFERED: "1", PIP_DISABLE_PIP_VERSION_CHECK: "1", GIT_PYTHON_REFRESH: "quiet" } },
   );
   manifest.prepared = new Date().toISOString();
 }
 
+/**
+ * The portable Python must load its own parts before anything is built on it. On the first clean-PC install
+ * (2026-12-17) Windows' Smart App Control refused its _socket.pyd ("An Application Control policy has blocked
+ * this file"): pip could not run and nothing said so. Python's own error is printed above the message; the app
+ * reads it and says what to do (src/lib/smartAppControl.ts).
+ */
+async function checkPython() {
+  const python = path.join(PY_DIR, "python.exe");
+  if (!(await exists(python))) return;
+  await run(python, ["-c", "import socket, ssl, ctypes, sqlite3"]).catch((e) => {
+    throw new Error(`the engine's Python cannot load its own parts (${e.message}); the lines above say why`);
+  });
+}
+
 async function main() {
   await fs.mkdir(DL, { recursive: true });
-  const manifest = (await exists(MANIFEST)) ? JSON.parse(await fs.readFile(MANIFEST, "utf8")) : {};
+  const manifest = await readManifest();
   if (process.argv.includes("--clean-only")) {
     // Testing the cleaned engine on an installed engine without touching anything else.
     await removeRestrictedCode(manifest);
-    await fs.writeFile(MANIFEST, JSON.stringify(manifest, null, 2));
+    await writeManifest(manifest);
     return;
   }
   if (process.argv.includes("--maintain")) {
-    // An installed engine, at app start (src/lib/server/engine.ts): only the clean-up steps.
-    await removeOwnADetailer(manifest);
+    // An installed engine, at app start (src/lib/server/engine.ts): only the clean-up steps. A failed pip step
+    // does not hold the licence clean-up back; it is not recorded as done, so the next start tries it again.
+    let failed = null;
+    await removeOwnADetailer(manifest).catch((e) => {
+      failed = e;
+      log("could not finish removing Ultralytics:", e.message);
+    });
     await removeRestrictedCode(manifest);
-    await fs.writeFile(MANIFEST, JSON.stringify(manifest, null, 2));
+    await writeManifest(manifest);
+    if (failed) throw failed;
     return;
   }
   await installPython(manifest);
+  await checkPython();
   await installForge(manifest);
   await removeOwnADetailer(manifest);
   await installForgeCouple(manifest);
   await removeRestrictedCode(manifest);
   await installInfinisxExtensions(manifest);
-  await fs.writeFile(MANIFEST, JSON.stringify(manifest, null, 2));
+  await writeManifest(manifest);
   if (noPrepare) {
     log("skipping prepare (--no-prepare)");
   } else {
     await prepare(manifest);
-    await fs.writeFile(MANIFEST, JSON.stringify(manifest, null, 2));
+    await writeManifest(manifest);
     // The app starts a prepared engine with --skip-prepare-environment only
     // when this marker exists (src/lib/server/engine.ts PREPARED_MARKER).
     await fs.writeFile(path.join(ENGINE, "prepared.ok"), `${manifest.prepared}\n`);
